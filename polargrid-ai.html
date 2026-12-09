@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>PolarGrid AI | Smart Energy Management for Polar Research Stations</title>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;600;800&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css" rel="stylesheet">
+<style>
+:root{--ink:#0a2540;--ice:#eaf2f7;--glacier:#2b7bb9;--aurora:#22b573;--ember:#e8743b;--sun:#f2c14e;--wind:#4cc3d9}
+body{background:var(--ice);color:var(--ink);font-family:"Manrope",system-ui,-apple-system,"Segoe UI",sans-serif}
+.navbar{background:linear-gradient(90deg,#0a2540,#124a78)}
+.navbar-brand{font-weight:800;letter-spacing:.2px}
+.nav-link.active{color:#fff!important;border-bottom:2px solid var(--aurora)}
+.card{border:1px solid #d5e4ee;border-radius:.75rem;box-shadow:0 1px 6px rgba(10,37,64,.06)}
+.hero{border-radius:1rem;padding:2rem 1.75rem;color:#fff;background:
+  radial-gradient(60% 120% at 85% 0%,rgba(34,181,115,.55),transparent 60%),
+  radial-gradient(50% 100% at 30% 120%,rgba(76,195,217,.35),transparent 60%),#0a2540}
+.hero h1{font-size:clamp(1.4rem,2.6vw,2.1rem);font-weight:800;max-width:30ch;line-height:1.2}
+.hero p{opacity:.85;max-width:60ch}
+.kpi .card-body{padding:1rem}
+.kpi .v{font-size:1.7rem;font-weight:800;line-height:1.1}
+.kpi .l{font-size:.8rem;color:#587087}
+.kpi i{font-size:1.3rem}
+.chart-box{position:relative;height:340px}
+tr.now>*{background:#dff3ea!important;font-weight:700}
+.step-n{width:2rem;height:2rem;border-radius:50%;background:var(--glacier);color:#fff;display:inline-grid;place-items:center;font-weight:800;margin-bottom:.5rem}
+.form-label{margin-bottom:.15rem;font-weight:600}
+.alert{margin-bottom:.6rem}
+@media (prefers-reduced-motion:no-preference){.progress-bar{transition:width .6s ease}}
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--wind);outline-offset:2px}
+</style>
+</head>
+<body>
+<nav class="navbar navbar-expand-lg navbar-dark sticky-top">
+  <div class="container-xl">
+    <a class="navbar-brand" href="#dashboard"><i class="bi bi-snow2 me-2"></i>PolarGrid AI</a>
+    <button class="navbar-toggler" data-bs-toggle="collapse" data-bs-target="#nav" aria-label="Menu"><span class="navbar-toggler-icon"></span></button>
+    <div class="collapse navbar-collapse" id="nav">
+      <ul class="navbar-nav me-auto">
+        <li class="nav-item"><a class="nav-link" href="#dashboard">Dashboard</a></li>
+        <li class="nav-item"><a class="nav-link" href="#plan">Dispatch plan</a></li>
+        <li class="nav-item"><a class="nav-link" href="#alerts">Alerts</a></li>
+        <li class="nav-item"><a class="nav-link" href="#fuel">Fuel planner</a></li>
+        <li class="nav-item"><a class="nav-link" href="#about">How it works</a></li>
+      </ul>
+      <span class="badge rounded-pill text-bg-light me-2"><i class="bi bi-clock me-1"></i>Station time <span id="clock">00:00</span></span>
+      <span class="badge rounded-pill bg-success" id="modeBadge">Optimizer active</span>
+    </div>
+  </div>
+</nav>
+
+<main class="container-xl py-4">
+  <!-- Scenario simulator: drives every page with simulated data -->
+  <div class="card mb-4"><div class="card-body">
+    <div class="d-flex justify-content-between align-items-center mb-2">
+      <h2 class="h6 mb-0">Scenario simulator</h2><small class="text-muted">Simulated data, updates every page</small>
+    </div>
+    <div class="row g-3 align-items-end">
+      <div class="col-6 col-md-3 col-lg-2"><label class="form-label small" for="season">Season</label>
+        <select id="season" class="form-select form-select-sm"><option value="summer" selected>Summer (daylight)</option><option value="winter">Winter (polar night)</option></select></div>
+      <div class="col-6 col-md-3 col-lg-2"><label class="form-label small" for="wind">Wind</label>
+        <select id="wind" class="form-select form-select-sm"><option value="4">Calm</option><option value="9" selected>Moderate</option><option value="15">Strong</option><option value="28">Storm (cut-out)</option></select></div>
+      <div class="col-6 col-md-3 col-lg-2"><label class="form-label small" for="gens">Generators</label>
+        <select id="gens" class="form-select form-select-sm"><option value="2" selected>2 of 2 online</option><option value="1">1 online (fault)</option></select></div>
+      <div class="col-6 col-md-3 col-lg-2"><label class="form-label small" for="soc">Battery start <b id="socV">60</b>%</label>
+        <input id="soc" type="range" class="form-range" min="25" max="95" value="60"></div>
+      <div class="col-12 col-md-6 col-lg-4"><label class="form-label small" for="crew">Crew size <b id="crewV">45</b> people</label>
+        <input id="crew" type="range" class="form-range" min="15" max="90" value="45"></div>
+    </div>
+  </div></div>
+
+  <!-- Dashboard -->
+  <section id="dashboard">
+    <div class="hero mb-4">
+      <h1>Run the station on sun, wind and battery first. Start generators only when needed.</h1>
+      <p class="mb-0">Forecast demand and renewables, optimise the next 24 hours, and keep a safe fallback ready.</p>
+    </div>
+    <div class="row row-cols-2 row-cols-lg-5 g-3 mb-4" id="kpis"></div>
+    <div class="row g-3">
+      <div class="col-lg-8"><div class="card h-100"><div class="card-body">
+        <h2 class="h6">24-hour dispatch plan (kW)</h2>
+        <div class="chart-box"><canvas id="dispatchChart"></canvas></div>
+      </div></div></div>
+      <div class="col-lg-4"><div class="card h-100"><div class="card-body">
+        <h2 class="h6">Safety status</h2>
+        <div id="safety" class="mb-3"></div>
+        <h2 class="h6">Latest alerts</h2>
+        <div id="miniAlerts"></div>
+        <a href="#alerts" class="btn btn-sm btn-outline-primary mt-2">View all alerts</a>
+      </div></div></div>
+    </div>
+  </section>
+
+  <!-- Dispatch plan -->
+  <section id="plan" class="d-none">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+      <div><h1 class="h4 mb-0">Dispatch plan</h1><small class="text-muted">For the station engineer: when to run each source</small></div>
+      <button class="btn btn-primary btn-sm" id="csvBtn"><i class="bi bi-download me-1"></i>Download plan (CSV)</button>
+    </div>
+    <div class="row g-3 mb-3" id="planKpis"></div>
+    <div class="card"><div class="table-responsive">
+      <table class="table table-sm table-hover align-middle mb-0">
+        <thead><tr><th>Hour</th><th>Load</th><th>Solar</th><th>Wind</th><th>Battery</th><th>Generator</th><th>Charge</th><th>Fuel (L)</th><th>Status</th></tr></thead>
+        <tbody id="planBody"></tbody>
+      </table>
+    </div></div>
+  </section>
+
+  <!-- Alerts -->
+  <section id="alerts" class="d-none">
+    <h1 class="h4 mb-0">Alerts and risk</h1><small class="text-muted d-block mb-3">For the station leader: know about a shortage before it happens</small>
+    <div class="row g-3">
+      <div class="col-lg-7"><div class="card h-100"><div class="card-body"><h2 class="h6">Active alerts</h2><div id="alertList"></div></div></div></div>
+      <div class="col-lg-5">
+        <div class="card mb-3"><div class="card-body"><h2 class="h6">Deficit risk, next 24 h</h2>
+          <div class="progress mb-2" style="height:1.4rem"><div id="riskBar" class="progress-bar" role="progressbar"></div></div>
+          <p class="small text-muted mb-0" id="riskText"></p></div></div>
+        <div class="card"><div class="card-body"><h2 class="h6">Loads to reduce first</h2>
+          <ul class="list-group list-group-flush small">
+            <li class="list-group-item d-flex justify-content-between">Pause non-essential experiments<span class="badge text-bg-secondary">-15 kW</span></li>
+            <li class="list-group-item d-flex justify-content-between">Delay laundry and water heating<span class="badge text-bg-secondary">-8 kW</span></li>
+            <li class="list-group-item d-flex justify-content-between">Lower heating set-point by 1 °C<span class="badge text-bg-secondary">-6 kW</span></li>
+            <li class="list-group-item d-flex justify-content-between">Shut workshop and garage heaters<span class="badge text-bg-secondary">-5 kW</span></li>
+            <li class="list-group-item text-muted">Never shed: life support, communications, medical, safety lighting.</li>
+          </ul></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- Fuel planner -->
+  <section id="fuel" class="d-none">
+    <h1 class="h4 mb-0">Fuel planner</h1><small class="text-muted d-block mb-3">For the logistics planner: plan the next supply voyage</small>
+    <div class="row g-3 mb-3">
+      <div class="col-md-3"><div class="card"><div class="card-body">
+        <label class="form-label small" for="tank">Fuel in tank (litres)</label><input id="tank" type="number" class="form-control form-control-sm mb-2" value="60000" min="0" step="1000">
+        <label class="form-label small" for="resupply">Days until resupply</label><input id="resupply" type="number" class="form-control form-control-sm" value="60" min="1" max="180">
+      </div></div></div>
+      <div class="col-md-9"><div class="row g-3" id="fuelKpis"></div></div>
+    </div>
+    <div class="card mb-3"><div class="card-body"><h2 class="h6">Projected tank level</h2><div class="chart-box"><canvas id="fuelChart"></canvas></div></div></div>
+    <div id="fuelAdvice"></div>
+  </section>
+
+  <!-- How it works -->
+  <section id="about" class="d-none">
+    <h1 class="h4 mb-3">How it works</h1>
+    <div class="row g-3 mb-4" id="steps"></div>
+    <div class="card mb-4"><div class="card-body">
+      <h2 class="h6">Why a hybrid of forecasting and optimisation</h2>
+      <div class="table-responsive"><table class="table small mb-0">
+        <thead><tr><th>Approach</th><th>Strength</th><th>Weakness</th><th>Verdict</th></tr></thead>
+        <tbody>
+          <tr><td>Rule-based control</td><td>Simple and predictable</td><td>Cannot anticipate demand</td><td><span class="badge text-bg-secondary">Fallback</span></td></tr>
+          <tr><td>Pure machine learning</td><td>Learns patterns</td><td>Hard to trust, needs data</td><td><span class="badge text-bg-danger">Too risky</span></td></tr>
+          <tr><td>Forecast + optimizer + safety rules</td><td>Accurate and explainable</td><td>More components</td><td><span class="badge text-bg-success">Chosen</span></td></tr>
+        </tbody></table></div>
+    </div></div>
+    <div class="card"><div class="card-body">
+      <h2 class="h6">Team Tech Square | Project ID SIH26061 | Ministry of Earth Sciences (NCPOR)</h2>
+      <div class="row g-3 small">
+        <div class="col-md-4"><b>Kamalesh Raja A</b> (26CS319)<br>AI/ML and forecasting</div>
+        <div class="col-md-4"><b>Hedayathullah</b> (26CS285)<br>Optimizer and backend</div>
+        <div class="col-md-4"><b>Kanish Kumaran</b> (26CS320)<br>Dashboard and testing</div>
+      </div>
+    </div></div>
+  </section>
+</main>
+
+<footer class="text-center small text-muted pb-4">26CS101 Software Development Practices | SIH26061 | Built with HTML, CSS, Bootstrap and JavaScript</footer>
+
+<script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+/* ===== Simulation: forecast + optimizer + safety fallback (simulated data) ===== */
+const H = [...Array(24).keys()];
+const P = { CAP: 400, PB: 100, MIN: .2, MAX: .95, RES: .35, GEN: 100 }; // kWh, kW, SOC limits, generator size
+const rnd = i => { const x = Math.sin(i * 127.1 + 311.7) * 43758.5453; return x - Math.floor(x); };
+const hh = h => String(h).padStart(2, '0') + ':00';
+
+function forecast(o) {
+  const winter = o.season === 'winter';
+  return H.map(h => {
+    const day = Math.max(0, Math.sin(Math.PI * (h - 6) / 16));
+    const load = Math.round(35 + o.crew * 1.1 + (winter ? 28 : 8) + 16 * day + (rnd(h) - .5) * 6);
+    const sun = winter ? 0 : Math.max(0, Math.sin(Math.PI * (h - 3) / 18));
+    const solar = Math.round(55 * sun * (.75 + .25 * rnd(h + 50)));
+    const v = Math.max(0, o.wind + 3 * Math.sin(h / 3) + (rnd(h + 99) - .5) * 4);
+    const wind = v < 3 || v >= 25 ? 0 : Math.round(60 * Math.min(1, ((v - 3) / 9) ** 3));
+    return { h, load, solar, wind, v: +v.toFixed(1), ren: solar + wind };
+  });
+}
+
+function dispatch(F, o, smart) {
+  const GC = P.GEN * o.gens; let soc = o.soc / 100, on = false;
+  return F.map(f => {
+    const net = f.load - f.ren, room = (P.MAX - soc) * P.CAP, av = Math.max(0, (soc - P.MIN) * P.CAP);
+    let gen = 0, bat = 0, cur = 0; // bat > 0 discharging, bat < 0 charging
+    if (net <= 0) { bat = -Math.min(-net, P.PB, room); cur = -net + bat; }
+    else if (smart) {
+      if (soc <= P.RES) on = true;
+      if (soc >= .7) on = false;
+      if (on) {
+        gen = Math.min(GC, Math.max(net, 70)); const x = gen - net;
+        if (x >= 0) { bat = -Math.min(x, P.PB, room); gen = net - bat; } else bat = Math.min(-x, P.PB, av);
+      } else { bat = Math.min(net, P.PB, av); gen = Math.min(GC, net - bat); }
+    } else gen = Math.min(GC, net); // rule-based baseline: generator follows load
+    const un = net > 0 ? Math.max(0, net - gen - bat) : 0;
+    soc -= bat / P.CAP;
+    const fuel = gen > 0 ? Math.ceil(gen / P.GEN) * 6 + .22 * gen : 0;
+    return { ...f, gen, bat, cur, un, soc, fuel };
+  });
+}
+
+const safe = rows => rows.every(r => r.un < .5);
+const total = (rows, k) => rows.reduce((a, r) => a + r[k], 0);
+
+function makePlan(o) {
+  const F = forecast(o); let rows = dispatch(F, o, true); const base = dispatch(F, o, false); let fallback = false;
+  if (!safe(rows) && safe(base)) { rows = base; fallback = true; } // safe fallback to rules
+  return { F, rows, base, fallback, o };
+}
+
+function makeAlerts(pl, tankL, days) {
+  const { rows, F, o, fallback } = pl, a = [];
+  const d = rows.filter(r => r.un >= .5), minS = Math.min(...rows.map(r => r.soc)), storm = F.filter(f => f.v >= 25).length;
+  if (d.length) a.push(['danger', 'Deficit risk', `Up to ${Math.round(Math.max(...d.map(r => r.un)))} kW unmet from ${hh(d[0].h)} (${d.length} h). Reduce non-critical loads before then.`]);
+  if (minS < .3) a.push(['warning', 'Battery running low', `Charge falls to ${Math.round(minS * 100)}%, close to the 20% safety floor.`]);
+  if (o.gens < 2) a.push(['warning', 'Generator B offline', 'Only one 100 kW generator is available, so there is no spare capacity.']);
+  if (storm) a.push(['warning', 'Wind turbine cut-out', `High wind stops the turbine for about ${storm} h. Solar and battery must cover the gap.`]);
+  if (fallback) a.push(['info', 'Safe fallback active', 'The optimized plan failed the safety check, so rule-based control is in use.']);
+  const per = total(rows, 'fuel'), end = per ? tankL / per : Infinity;
+  if (end < days) a.push(['danger', 'Fuel will run out before resupply', `At ${Math.round(per)} L/day the tank lasts ${Math.floor(end)} days, resupply is in ${days}.`]);
+  if (!a.length) a.push(['success', 'All clear', 'Demand is covered for the next 24 hours with no deficit risk.']);
+  const risk = Math.min(100, d.length * 20 + (minS < .3 ? 20 : 0) + (o.gens < 2 ? 10 : 0) + (storm ? 10 : 0));
+  return { a, risk };
+}
+
+/* ===== UI ===== */
+const $ = s => document.querySelector(s);
+const pages = ['dashboard', 'plan', 'alerts', 'fuel', 'about'];
+let cur = new Date().getHours(), pl, charts = {};
+const COL = { solar: '#f2c14e', wind: '#4cc3d9', bat: '#22b573', gen: '#e8743b', ink: '#0a2540', soc: '#2b7bb9' };
+
+const readOpts = () => ({ season: $('#season').value, wind: +$('#wind').value, gens: +$('#gens').value, soc: +$('#soc').value, crew: +$('#crew').value });
+const kpi = (icon, color, label, val, sub = '') => `<div class="col"><div class="card kpi h-100"><div class="card-body"><i class="bi ${icon}" style="color:${color}"></i><div class="v">${val}</div><div class="l">${label}${sub ? '<br>' + sub : ''}</div></div></div></div>`;
+
+function renderLive() {
+  const r = pl.rows[cur];
+  $('#clock').textContent = hh(cur);
+  $('#kpis').innerHTML =
+    kpi('bi-lightning-charge-fill', COL.ink, 'Station load', Math.round(r.load) + ' kW') +
+    kpi('bi-brightness-high-fill', COL.solar, 'Solar and wind', Math.round(r.ren) + ' kW', `Solar ${r.solar} | Wind ${r.wind}`) +
+    kpi('bi-battery-half', COL.bat, 'Battery charge', Math.round(r.soc * 100) + '%', r.bat > 1 ? 'Discharging ' + Math.round(r.bat) + ' kW' : r.bat < -1 ? 'Charging ' + Math.round(-r.bat) + ' kW' : 'Idle') +
+    kpi('bi-fuel-pump-fill', COL.gen, 'Generator', r.gen > 0.5 ? Math.round(r.gen) + ' kW' : 'Off', r.gen > .5 ? Math.round(r.fuel) + ' L this hour' : 'Not needed now') +
+    kpi('bi-droplet-half', COL.glacier, 'Fuel, next 24 h', Math.round(total(pl.rows, 'fuel')) + ' L', `Saves ${Math.round(total(pl.base, 'fuel') - total(pl.rows, 'fuel'))} L vs rules`);
+  document.querySelectorAll('#planBody tr').forEach((tr, i) => tr.classList.toggle('now', i === cur));
+}
+
+function render() {
+  const o = readOpts(); pl = makePlan(o);
+  const tank = +$('#tank').value, days = +$('#resupply').value, { a, risk } = makeAlerts(pl, tank, days);
+  const ok = safe(pl.rows), icon = { danger: 'x-octagon-fill', warning: 'exclamation-triangle-fill', info: 'info-circle-fill', success: 'check-circle-fill' };
+  const alertHtml = list => list.map(([t, h, m]) => `<div class="alert alert-${t} d-flex gap-2 py-2"><i class="bi bi-${icon[t]}"></i><div><b>${h}</b><div class="small">${m}</div></div></div>`).join('');
+
+  $('#modeBadge').textContent = pl.fallback ? 'Rule-based fallback' : 'Optimizer active';
+  $('#modeBadge').className = 'badge rounded-pill ' + (pl.fallback ? 'bg-warning text-dark' : 'bg-success');
+  $('#safety').innerHTML = `<span class="badge fs-6 text-bg-${ok ? 'success' : 'danger'}"><i class="bi bi-shield-${ok ? 'check' : 'exclamation'} me-1"></i>${ok ? 'Demand fully covered' : 'Demand not fully covered'}</span>
+    <p class="small text-muted mt-2 mb-0">${pl.fallback ? 'Plan switched to rule-based control.' : 'Checks run on every plan: demand met, battery above 20%.'}</p>`;
+  $('#miniAlerts').innerHTML = alertHtml(a.slice(0, 3));
+  $('#alertList').innerHTML = alertHtml(a);
+  const lvl = risk < 25 ? ['Low', 'bg-success'] : risk < 60 ? ['Medium', 'bg-warning'] : ['High', 'bg-danger'];
+  $('#riskBar').style.width = Math.max(risk, 6) + '%'; $('#riskBar').className = 'progress-bar ' + lvl[1]; $('#riskBar').textContent = lvl[0];
+  $('#riskText').textContent = `${pl.rows.filter(r => r.un >= .5).length} of 24 hours have a supply gap. Lowest battery charge: ${Math.round(Math.min(...pl.rows.map(r => r.soc)) * 100)}%.`;
+
+  // Dispatch plan table
+  $('#planBody').innerHTML = pl.rows.map(r => `<tr><td>${hh(r.h)}</td><td>${r.load}</td><td>${r.solar}</td><td>${r.wind}</td>
+    <td>${r.bat > 1 ? '+' + Math.round(r.bat) : r.bat < -1 ? Math.round(r.bat) : '-'}</td><td>${r.gen > .5 ? Math.round(r.gen) : 'Off'}</td>
+    <td>${Math.round(r.soc * 100)}%</td><td>${Math.round(r.fuel)}</td>
+    <td>${r.un >= .5 ? '<span class="badge text-bg-danger">Gap ' + Math.round(r.un) + ' kW</span>' : '<span class="badge text-bg-success">Covered</span>'}</td></tr>`).join('');
+  const fo = total(pl.rows, 'fuel'), fb = total(pl.base, 'fuel'), saved = fb - fo;
+  $('#planKpis').innerHTML = kpi('bi-fuel-pump', COL.gen, 'AI plan fuel', Math.round(fo) + ' L') + kpi('bi-list-check', COL.ink, 'Rule-based fuel', Math.round(fb) + ' L') +
+    kpi('bi-graph-down-arrow', COL.bat, 'Fuel saved', Math.round(saved) + ' L', fb ? Math.round(100 * saved / fb) + '% less' : '') +
+    kpi('bi-clock-history', COL.glacier, 'Generator hours', pl.rows.filter(r => r.gen > .5).length + ' h', `Baseline ${pl.base.filter(r => r.gen > .5).length} h`);
+  document.querySelectorAll('#planKpis > .col').forEach(c => c.className = 'col-6 col-lg-3');
+
+  // Dispatch chart
+  const ds = [
+    { type: 'bar', label: 'Solar', data: pl.rows.map(r => r.solar), backgroundColor: COL.solar, stack: 's' },
+    { type: 'bar', label: 'Wind', data: pl.rows.map(r => r.wind), backgroundColor: COL.wind, stack: 's' },
+    { type: 'bar', label: 'Battery (+discharge / -charge)', data: pl.rows.map(r => +r.bat.toFixed(1)), backgroundColor: COL.bat, stack: 's' },
+    { type: 'bar', label: 'Generator', data: pl.rows.map(r => +r.gen.toFixed(1)), backgroundColor: COL.gen, stack: 's' },
+    { type: 'line', label: 'Load', data: pl.rows.map(r => r.load), borderColor: COL.ink, backgroundColor: COL.ink, borderWidth: 2, pointRadius: 0, tension: .3 },
+    { type: 'line', label: 'Battery charge %', data: pl.rows.map(r => Math.round(r.soc * 100)), borderColor: COL.soc, borderDash: [5, 4], borderWidth: 2, pointRadius: 0, yAxisID: 'y1' }];
+  upsert('dispatch', '#dispatchChart', { type: 'bar', data: { labels: H.map(hh), datasets: ds }, options: { maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
+    scales: { x: { stacked: true, ticks: { maxTicksLimit: 12 } }, y: { stacked: true, title: { display: true, text: 'kW' } }, y1: { position: 'right', min: 0, max: 100, grid: { drawOnChartArea: false }, title: { display: true, text: 'Charge %' } } },
+    plugins: { legend: { position: 'bottom' } } } });
+
+  // Fuel planner
+  const per = fo, perB = fb, end = per ? tank / per : 999, need = per * days * 1.15, co2 = saved * 2.68;
+  $('#fuelKpis').innerHTML = kpi('bi-calendar-day', COL.gen, 'Fuel per day', Math.round(per) + ' L') + kpi('bi-hourglass-split', COL.glacier, 'Tank lasts', end > 365 ? '365+ days' : Math.floor(end) + ' days') +
+    kpi('bi-piggy-bank', COL.bat, 'Saved per day', Math.round(saved) + ' L', 'vs rule-based') + kpi('bi-cloud-haze2', COL.ink, 'CO2 avoided', Math.round(co2) + ' kg/day');
+  document.querySelectorAll('#fuelKpis > .col').forEach(c => c.className = 'col-6 col-lg-3');
+  const span = Math.max(days, Math.ceil(end), 30) + 10, step = Math.ceil(span / 15), xs = []; for (let d = 0; d <= span; d += step) xs.push(d);
+  upsert('fuel', '#fuelChart', { type: 'line', data: { labels: xs, datasets: [
+    { label: 'AI plan', data: xs.map(d => Math.max(0, tank - per * d)), borderColor: COL.bat, backgroundColor: COL.bat, tension: .2 },
+    { label: 'Rule-based', data: xs.map(d => Math.max(0, tank - perB * d)), borderColor: COL.gen, backgroundColor: COL.gen, tension: .2 },
+    { label: 'Safety reserve (10%)', data: xs.map(() => tank * .1), borderColor: '#999', borderDash: [6, 4], pointRadius: 0 }] },
+    options: { maintainAspectRatio: false, scales: { x: { title: { display: true, text: 'Days from now' } }, y: { title: { display: true, text: 'Litres' } } }, plugins: { legend: { position: 'bottom' } } } });
+  $('#fuelAdvice').innerHTML = tank >= need
+    ? `<div class="alert alert-success"><b>Fuel is sufficient.</b> The tank covers ${days} days plus a 15% margin, with ${Math.round(tank - need).toLocaleString()} L to spare.</div>`
+    : `<div class="alert alert-danger"><b>Order about ${Math.ceil((need - tank) / 100) * 100} L extra on the next voyage.</b> Needed: ${Math.round(need).toLocaleString()} L for ${days} days including a 15% margin.</div>`;
+  renderLive();
+}
+
+function upsert(key, sel, cfg) {
+  if (charts[key]) { charts[key].data = cfg.data; charts[key].options = cfg.options; charts[key].update(); } else charts[key] = new Chart($(sel), cfg);
+}
+
+function route() {
+  const id = pages.includes(location.hash.slice(1)) ? location.hash.slice(1) : 'dashboard';
+  pages.forEach(p => $('#' + p).classList.toggle('d-none', p !== id));
+  document.querySelectorAll('.nav-link').forEach(a => a.classList.toggle('active', a.hash === '#' + id));
+  Object.values(charts).forEach(c => c.resize()); scrollTo(0, 0);
+}
+
+const steps = [['Collect', 'Read meter, battery and weather data every 15 minutes.'], ['Clean', 'Validate readings and fill sensor gaps.'], ['Forecast', 'Predict station load and solar/wind output for 24 hours.'],
+  ['Optimize', 'Schedule renewables, battery and generators to cut fuel.'], ['Protect', 'Apply safety rules, fall back to rule-based control, send alerts.'], ['Learn', 'Log results and retrain forecast models weekly.']];
+$('#steps').innerHTML = steps.map((s, i) => `<div class="col-6 col-lg-4"><div class="card h-100"><div class="card-body"><span class="step-n">${i + 1}</span><h2 class="h6">${s[0]}</h2><p class="small mb-0">${s[1]}</p></div></div></div>`).join('');
+
+['season', 'wind', 'gens', 'soc', 'crew', 'tank', 'resupply'].forEach(id => $('#' + id).addEventListener('input', () => {
+  $('#socV').textContent = $('#soc').value; $('#crewV').textContent = $('#crew').value; render();
+}));
+$('#csvBtn').addEventListener('click', () => {
+  const csv = 'hour,load_kw,solar_kw,wind_kw,battery_kw,generator_kw,soc_percent,fuel_l\n' + pl.rows.map(r => [hh(r.h), r.load, r.solar, r.wind, r.bat.toFixed(1), r.gen.toFixed(1), Math.round(r.soc * 100), r.fuel.toFixed(1)].join(',')).join('\n');
+  const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = 'dispatch_plan.csv'; a.click();
+});
+addEventListener('hashchange', route);
+route(); render();
+setInterval(() => { cur = (cur + 1) % 24; renderLive(); }, 4000); // simulated station clock
+</script>
+</body>
+</html>
